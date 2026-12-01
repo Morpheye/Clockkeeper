@@ -1,0 +1,203 @@
+.panel {
+  --panel-base: var(--surface);
+  background: linear-gradient(to right, var(--panel-base) 30%, var(--time-color));
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  width: 750px;
+  border: 3px solid var(--border);
+}
+
+.birthday {
+  --panel-base: #29425b;
+}
+
+@media (max-width: 900px) {
+  .panel {
+    width: 80%;
+  }
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rowComponent {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.left {
+  flex: 1;
+  min-width: 0;
+}
+
+.right {
+  flex: 0 0 auto;
+}
+
+.avatar {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #333;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-width: 2px;
+  border-style: solid;
+  border-color: var(--border);
+}
+
+.avatarButton {
+  position: relative;
+  flex: 0 0 auto;
+  padding: 0;
+  border: none;
+  background: none;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+/* Subtle hint that it's clickable */
+.avatarButton:hover::after {
+  content: "✎";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: white;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  height: 28px;
+  font-size: 20px;
+  color: var(--text);
+}
+
+.nameInput {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  font-size: 20px;
+  border-radius: 6px;
+  padding: 5px;
+  margin-left: -5px;
+  color: var(--text);
+  background-color: var(--bg);
+  border-width: 2px;
+  border-style: solid;
+  border-color: var(--border);
+}
+
+.time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.toggle {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 24px;
+}
+
+.chevron {
+  display: inline-block;
+  transition: transform 0.25s ease;
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+.collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition: grid-template-rows 0.25s ease, visibility 0.25s;
+}
+
+.collapseOpen {
+  grid-template-rows: 1fr;
+  visibility: visible;
+}
+
+.collapseInner {
+  overflow: hidden;
+  min-height: 0;
+  padding-inline: 16px;
+  margin-inline: -16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .collapse {
+    transition: none;
+  }
+}
+
+.details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding-bottom: 10px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+}
+
+.input {
+  background-color: var(--bg);
+  color: var(--text);
+  border: 2px solid var(--border);
+  border-radius: 6px;
+  height: 36px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  cursor: pointer;
+
+  /* Crucial for dark mode native UI (calendar popup & icon) */
+  color-scheme: dark;
+}
+
+.delete {
+  margin-left: auto;
+  cursor: pointer;
+  width: 100px;
+  height: 40px;
+  font-size: 24px;
+  border-radius: 12px;
+  border-width: 0px;
+  background-color: var(--button);
+  color: var(--text);
+  box-shadow: 0 3px 10px #000000;
+  
+}
+
+.delete:hover {
+  background-color: var(--buttonHover);
+}

@@ -1,0 +1,147 @@
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scrollbar-width: thin;
+  scrollbar-color: #3a3f5c transparent;
+}
+
+:root {
+  --bg: #030712;
+  --text: #f0f0f0;
+  --nav: #262D45;
+  --surface: #111828;
+  --border: #5c5d9a;
+  --button: #6366F1;
+  --buttonHover: #8D8FF8;
+  --buttonOff: #5c5c71;
+  --link: #00aeff;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background-color: var(--bg);
+  color: var(--text);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin-bottom: 120px;
+}
+
+.list {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+}
+
+.tip {
+  margin-top: 40px;
+  color: var(--text);
+  max-width: 50%;
+  text-align: center;
+}
+
+.parInfo {
+  margin-top: 40px;
+  width: 700px;
+  text-align: justify;
+
+  padding: 20px;
+  border-radius: 12px;
+  border: 5px solid var(--border);
+  background-color: var(--surface);
+}
+
+.parInfo p {
+  margin-top: 0px;
+  margin-bottom: 1rem;
+}
+
+/*
+* Login/signup/account forms
+*/
+
+.accountForm {
+  margin-top: 40px;
+  min-width: 30%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 30px;
+
+  border-radius: 12px;
+  border: 5px solid var(--border);
+  background-color: var(--surface);
+}
+
+.accountForm h1 {
+  margin-top: 0px;
+  font-size: 36px;
+}
+
+.accountForm h2 {
+  margin-top: 0px;
+  font-size: 28px;
+}
+
+.accountForm input {
+  flex: 1;
+  width: 240px;
+  height: 44px;
+  font-size: 16px;
+  border-radius: 6px;
+  padding: 5px;
+  margin-left: -5px;
+  color: var(--text);
+  background-color: var(--bg);
+  border-width: 2px;
+  border-style: solid;
+  border-color: var(--border);
+}
+
+.accountForm button {
+  margin-top: 20px;
+  cursor: pointer;
+  width: 120px;
+  height: 40px;
+  font-size: 20px;
+  border-radius: 12px;
+  border-width: 0px;
+  background-color: var(--button);
+  color: var(--text);
+  box-shadow: 0 3px 10px #000000;
+}
+
+.accountForm a {
+  color: var(--link);
+}
+
+.accountForm .formError {
+  margin-bottom: 0px;
+}
+
+.accountForm button:hover {
+  background-color: var(--buttonHover);
+}
+
+.accountForm button:disabled {
+  cursor: default;
+  background-color: var(--buttonOff);
+}
+
+@media (max-width: 875px) {
+  .parInfo {
+    width: 80%;
+  }
+}

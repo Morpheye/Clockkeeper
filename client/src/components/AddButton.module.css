@@ -1,0 +1,18 @@
+.addButton {
+    width: 60px;
+    height: 60px;
+    font-size: 40px;
+    border-radius: 30px;
+    border-width: 0px;
+    background-color: var(--button);
+    color: var(--text);
+
+    position: fixed;
+    bottom: 25px;
+    right: 25px;
+    cursor: pointer;
+}
+
+.addButton:hover {
+    background-color: var(--buttonHover);
+}

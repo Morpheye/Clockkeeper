@@ -1,0 +1,88 @@
+.nav {
+  background-color: var(--nav);
+  height: 80px;
+  display: flex;
+  justify-content: center;
+  box-shadow: 0 0px 10px #000000;
+}
+
+.content {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0rem 1rem;
+  width: 800px;
+}
+
+.logo {
+  color: var(--text);
+  font-size: 36px;
+  font-weight: 500;
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Wide screens: links sit in a row, hamburger is hidden */
+.links {
+  display: flex;
+  gap: 1.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.link {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.menuButton {
+  display: none;
+  background: none;
+  border: none;
+  color: inherit;
+  font-size: 2rem;
+  cursor: pointer;
+}
+
+/* Narrow screens: hamburger appears, links become a dropdown */
+@media (max-width: 640px) {
+  .content {
+    width: 95%;
+  }
+
+  .menuButton {
+    display: block;
+  }
+
+  .links {
+    display: none;
+    position: absolute;
+    top: calc(100% + 8px);   /* just below the bar, with a small gap */
+    right: 8px;
+    flex-direction: column;
+    gap: 0;
+    background: var(--nav);
+    border-radius: 12px;
+    border-top: 1px solid var(--border);
+    box-shadow: 0 4px 12px #000000;
+    z-index: 100;
+  }
+
+  .linksOpen {
+    display: flex;
+  }
+
+  .link {
+    display: block;
+    padding: 1rem 1.5rem;
+  }
+}
