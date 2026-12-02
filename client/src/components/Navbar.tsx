@@ -1,4 +1,4 @@
-import styles from './NavBar.module.css'
+import styles from './Navbar.module.css'
 import logo from '../../assets/logo.png'
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
