@@ -26,9 +26,10 @@ export function Home() {
     setFrozenOrder(null);
   }, [user]);
 
-  if (authLoading || status === "loading") return <p className="tip">Loading...</p>;
+  if (authLoading || status === "loading")
+    return <><p className="tip">Loading...</p></>;
   if (status === "error")
-    return <p className="tip">Couldn't load your list. Refresh the page to try again.</p>;
+    return <><p className="tip">Couldn't load your list. Refresh the page to try again.</p></>;
 
   // Original indices, sorted. Ties fall back to name, then to original position
   const sortedOrder = entries

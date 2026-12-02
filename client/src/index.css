@@ -57,6 +57,7 @@ body {
   text-align: justify;
 
   padding: 20px;
+  padding-bottom: 10px;
   border-radius: 12px;
   border: 5px solid var(--border);
   background-color: var(--surface);
