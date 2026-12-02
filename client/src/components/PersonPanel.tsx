@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import type { Person } from "../types/Person";
 import styles from "./PersonPanel.module.css";
 import TimeZonePicker from "./TimeZonePicker";
