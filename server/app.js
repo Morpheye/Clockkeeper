@@ -4,7 +4,10 @@ import { query, transaction } from "./db.js";
 import cookieParser from "cookie-parser";
 import { authRouter, loadUser, requireAuth } from "./auth.js";
 
+const MAX_IMAGE_DATA_URL_LENGTH = 100_000;
+const JPEG_DATA_URL = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/;
 const app = express();
+
 app.use(cors({ origin: "http://localhost:5173", credentials: true }));
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
@@ -30,6 +33,12 @@ function parsePerson(body) {
   for (const v of [image, timeZone, birthday]) {
     if (v !== undefined && v !== null && typeof v !== "string") return null;
   }
+
+  if (
+    image != null &&
+    (image.length > MAX_IMAGE_DATA_URL_LENGTH || !JPEG_DATA_URL.test(image))
+  ) return null;
+
   return {
     displayName,
     image: image ?? null,

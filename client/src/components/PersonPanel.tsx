@@ -8,6 +8,8 @@ import dropdown from "../../assets/dropdown.png";
 import { colorForHour, localHour } from "../utils/timeColorConverter";
 import { useNow } from "../hooks/useNow";
 
+const MAX_IMAGE_FILE_SIZE = 1 * 1024 * 1024; // 10 MiB
+
 export type PersonPanelProps = {
     person: Person;
     open: boolean;
@@ -86,8 +88,14 @@ export default function PersonPanel({
 
     const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
-        e.target.value = ""; // lets the user pick the same file again later
+        e.target.value = "";
         if (!file) return;
+
+        if (file.size > MAX_IMAGE_FILE_SIZE) {
+            alert("Choose an image smaller than 1 MB.");
+            return;
+        }
+
         try {
             update({ image: await fileToAvatarDataUrl(file) });
         } catch {
