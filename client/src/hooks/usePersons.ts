@@ -10,6 +10,7 @@ export type PersonsStore = {
   add: () => void;
   update: (index: number, person: Person) => void;
   remove: (index: number) => void;
+  flush: () => Promise<void>;   // send any queued changes now
 };
 
 // src/hooks/usePersons.ts

@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { Router } from "express";
-import db from "./db.js";
+import { query, transaction } from "./db.js";
 
 const THIRTY_DAYS = 30 * 24 * 60 * 60 * 1000;
 const sha = (s) => crypto.createHash("sha256").update(s).digest("hex");
@@ -28,10 +28,12 @@ const normalizeEmail = (e) => String(e ?? "").normalize("NFKC").trim().toLowerCa
 const validEmail = (e) => e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 
 // --- sessions ---
-function startSession(res, userId) {
+async function startSession(res, userId) {
   const token = crypto.randomBytes(32).toString("hex");
-  db.prepare("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)")
-    .run(sha(token), userId, Date.now() + THIRTY_DAYS);
+  await query(
+    "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)",
+    [sha(token), userId, Date.now() + THIRTY_DAYS]
+  );
   res.cookie("sid", token, {
     httpOnly: true,
     sameSite: "lax",
@@ -41,14 +43,16 @@ function startSession(res, userId) {
 }
 
 // Runs on every request: attaches req.user if the cookie is valid
-export function loadUser(req, res, next) {
+export async function loadUser(req, res, next) {
   const token = req.cookies.sid;
   if (token) {
-    req.user = db.prepare(`
-      SELECT u.id, u.name, u.email FROM sessions s
-      JOIN users u ON u.id = s.user_id
-      WHERE s.token_hash = ? AND s.expires_at > ?
-    `).get(sha(token), Date.now());
+    const { rows } = await query(
+      `SELECT u.id, u.name, u.email FROM sessions s
+       JOIN users u ON u.id = s.user_id
+       WHERE s.token_hash = $1 AND s.expires_at > $2`,
+      [sha(token), Date.now()]
+    );
+    req.user = rows[0];
   }
   next();
 }
@@ -72,7 +76,7 @@ export const authRouter = Router();
  * POST /signup
  * Signs up a new user
  */
-authRouter.post("/signup", (req, res) => {
+authRouter.post("/signup", async (req, res) => {
   const email = normalizeEmail(req.body?.email);
   const name = String(req.body?.name ?? "").trim();
   const password = String(req.body?.password ?? "");
@@ -84,13 +88,15 @@ authRouter.post("/signup", (req, res) => {
     return res.status(400).json({ error: `Password must be ${MIN_PASSWORD_LENGTH} to ${MAX_PASSWORD_LENGTH} characters` });
 
   const id = crypto.randomUUID();
-  try {
-    db.prepare("INSERT INTO users (id, email, name, password_hash, created_at) VALUES (?, ?, ?, ?, ?)")
-      .run(id, email, name, hashPassword(password), Date.now());
-  } catch {
-    return res.status(409).json({ error: "Email already registered" });
-  }
-  startSession(res, id);
+  const { rowCount } = await query(
+    `INSERT INTO users (id, email, name, password_hash, created_at)
+     VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (email) DO NOTHING`,
+    [id, email, name, hashPassword(password), Date.now()]
+  );
+  if (rowCount === 0) return res.status(409).json({ error: "Email already registered" });
+
+  await startSession(res, id);
   res.status(201).json({ name });
 });
 
@@ -98,15 +104,16 @@ authRouter.post("/signup", (req, res) => {
  * POST /login
  * Logs into an existing user
  */
-authRouter.post("/login", (req, res) => {
+authRouter.post("/login", async (req, res) => {
   const email = normalizeEmail(req.body?.email);
   const password = String(req.body?.password ?? "");
-  const row = db.prepare("SELECT * FROM users WHERE email = ?").get(email);
+  const { rows } = await query("SELECT * FROM users WHERE email = $1", [email]);
+  const row = rows[0];
 
   const ok = verifyPassword(password, row ? row.password_hash : DUMMY_HASH);
   if (!row || !ok) return res.status(401).json({ error: "Wrong email or password" });
 
-  startSession(res, row.id);
+  await startSession(res, row.id);
   res.json({ name: row.name });
 });
 
@@ -114,8 +121,8 @@ authRouter.post("/login", (req, res) => {
  * POST /logout
  * Logs out an existing user
  */
-authRouter.post("/logout", (req, res) => {
-  if (req.cookies.sid) db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(sha(req.cookies.sid));
+authRouter.post("/logout", async (req, res) => {
+  if (req.cookies.sid) await query("DELETE FROM sessions WHERE token_hash = $1", [sha(req.cookies.sid)]);
   res.clearCookie("sid");
   res.sendStatus(204);
 });
@@ -131,12 +138,12 @@ authRouter.get("/me", (req, res) =>
  * PATCH /name
  * Updates the display name
  */
-authRouter.patch("/name", requireAuth, (req, res) => {
+authRouter.patch("/name", requireAuth, async (req, res) => {
   const name = String(req.body?.name ?? "").trim();
-  if (name.length < 1 || name.length > 100) {
+  if (name.length < 1 || name.length > MAX_NAME_LENGTH) {
     return res.status(400).json({ error: "Enter a name (1-100 characters)" });
   }
-  db.prepare("UPDATE users SET name = ? WHERE id = ?").run(name, req.user.id);
+  await query("UPDATE users SET name = $1 WHERE id = $2", [name, req.user.id]);
   res.json({ name });
 });
 
@@ -144,7 +151,7 @@ authRouter.patch("/name", requireAuth, (req, res) => {
  * PUT /password
  * Updates the password
  */
-authRouter.put("/password", requireAuth, (req, res) => {
+authRouter.put("/password", requireAuth, async (req, res) => {
   const currentPassword = String(req.body?.currentPassword ?? "");
   const newPassword = String(req.body?.newPassword ?? "");
 
@@ -155,17 +162,16 @@ authRouter.put("/password", requireAuth, (req, res) => {
     return res.status(400).json({ error: "New password must be different" });
   }
 
-  const row = db.prepare("SELECT password_hash FROM users WHERE id = ?").get(req.user.id);
-  if (!verifyPassword(currentPassword, row.password_hash)) {
+  const { rows } = await query("SELECT password_hash FROM users WHERE id = $1", [req.user.id]);
+  if (!verifyPassword(currentPassword, rows[0].password_hash)) {
     return res.status(403).json({ error: "Current password is incorrect" });
   }
 
-  db.transaction(() => {
-    db.prepare("UPDATE users SET password_hash = ? WHERE id = ?")
-      .run(hashPassword(newPassword), req.user.id);
-    db.prepare("DELETE FROM sessions WHERE user_id = ?").run(req.user.id);
-  })();
+  await transaction(async (q) => {
+    await q("UPDATE users SET password_hash = $1 WHERE id = $2", [hashPassword(newPassword), req.user.id]);
+    await q("DELETE FROM sessions WHERE user_id = $1", [req.user.id]);
+  });
 
-  startSession(res, req.user.id); // fresh session for this device, so the user stays logged in
+  await startSession(res, req.user.id);
   res.sendStatus(204);
 });

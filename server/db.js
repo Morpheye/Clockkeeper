@@ -1,37 +1,43 @@
-import Database from "better-sqlite3";
+import pg from "pg";
+import { schema } from "./schema.js";
 
-const db = new Database(process.env.DB_PATH ?? "data.db");
-db.pragma("journal_mode = WAL"); // concurrency & crash safety
-db.pragma("foreign_keys = ON"); // ensure foreign keys aren't ignored
+let query;        // (text, params?) => Promise<{ rows, rowCount }>
+let transaction;  // (fn) => Promise; fn receives a query function bound to the transaction
 
-// runs on every start
-db.exec(`
-  CREATE TABLE IF NOT EXISTS users (
-    id            TEXT PRIMARY KEY,
-    email         TEXT NOT NULL UNIQUE COLLATE NOCASE,
-    name          TEXT NOT NULL,
-    password_hash TEXT NOT NULL,
-    created_at    INTEGER NOT NULL
-  );
+if (process.env.VITEST) {
+  // Tests: in-memory Postgres, a fresh one per test file
+  const { PGlite } = await import("@electric-sql/pglite");
+  const lite = new PGlite();
+  await lite.exec(schema);
 
-  CREATE TABLE IF NOT EXISTS sessions (
-    token_hash TEXT PRIMARY KEY,
-    user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    expires_at INTEGER NOT NULL
-  );
+  const wrap = (runner) => async (text, params) => {
+    const r = await runner.query(text, params);
+    return { rows: r.rows, rowCount: r.affectedRows ?? 0 };
+  };
+  query = wrap(lite);
+  transaction = (fn) => lite.transaction((tx) => fn(wrap(tx)));
+} else {
+  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
 
-  CREATE TABLE IF NOT EXISTS persons (
-    id           INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    display_name TEXT NOT NULL DEFAULT '',
-    image        TEXT,
-    time_zone    TEXT,
-    birthday     TEXT
-  );
-  CREATE INDEX IF NOT EXISTS persons_user_idx ON persons(user_id);
-`);
+  query = (text, params) => pool.query(text, params);
 
-db.prepare("DELETE FROM sessions WHERE expires_at < ?").run(Date.now()); // tidy up on startup
+  transaction = async (fn) => {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const result = await fn((text, params) => client.query(text, params));
+      await client.query("COMMIT");
+      return result;
+    } catch (err) {
+      await client.query("ROLLBACK");
+      throw err;
+    } finally {
+      client.release();
+    }
+  };
 
+  // tidy up on startup
+  query("DELETE FROM sessions WHERE expires_at < $1", [Date.now()]).catch(console.error);
+}
 
-export default db;
+export { query, transaction };

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import request from "supertest";
 import app from "./app.js";
-import db from "./db.js";
+import { query } from "./db.js";
 
 const MIN = 8;   // match MIN_PASSWORD_LENGTH / MAX_PASSWORD_LENGTH in auth.js
 const MAX = 200;
@@ -16,8 +16,8 @@ async function signedInAgent(overrides = {}) {
   return agent;
 }
 
-beforeEach(() => {
-  db.exec("DELETE FROM persons; DELETE FROM sessions; DELETE FROM users;");
+beforeEach(async () => {
+  await query("DELETE FROM users");
 });
 
 describe("update name", () => {
@@ -141,8 +141,8 @@ describe("update password", () => {
     await request(app).get("/api/auth/me").set("Cookie", newCookie).expect(200);
 
     // exactly one session row remains for the user
-    const { n } = db.prepare("SELECT COUNT(*) AS n FROM sessions").get();
-    expect(n).toBe(1);
+    const { rows } = await query("SELECT COUNT(*)::int AS n FROM sessions");
+    expect(rows[0].n).toBe(1);
   });
 
   it("accepts passwords at the exact length limits", async () => {

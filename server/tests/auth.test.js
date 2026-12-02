@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import request from "supertest";
 import app from "./app.js";
-import db from "./db.js";
+import { query } from "./db.js";
 
 const creds = { email: "a@example.com", name: "A", password: "correct horse battery" };
 
@@ -12,8 +12,8 @@ async function signedInAgent(overrides = {}) {
   return agent;
 }
 
-beforeEach(() => {
-  db.exec("DELETE FROM persons; DELETE FROM sessions; DELETE FROM users;");
+beforeEach(async () => {
+  await query("DELETE FROM users");
 });
 
 describe("auth", () => {
@@ -112,13 +112,14 @@ describe("logout", () => {
   it("deletes the session and clears the cookie", async () => {
     const signup = await request(app).post("/api/auth/signup").send(creds).expect(201);
     const cookie = signup.headers["set-cookie"][0].split(";")[0];
-    const sessionCount = () => db.prepare("SELECT COUNT(*) AS n FROM sessions").get().n;
-    expect(sessionCount()).toBe(1);
+    const sessionCount = async () =>
+      (await query("SELECT COUNT(*)::int AS n FROM sessions")).rows[0].n;
+    expect(await sessionCount()).toBe(1);
 
     const res = await request(app).post("/api/auth/logout").set("Cookie", cookie).expect(204);
 
     expect(res.headers["set-cookie"][0]).toMatch(/^sid=;/);
-    expect(sessionCount()).toBe(0);
+    expect(await sessionCount()).toBe(0);
     await request(app).get("/api/auth/me").set("Cookie", cookie).expect(401);
   });
 
@@ -130,6 +131,7 @@ describe("logout", () => {
   it("ignores a cookie that matches no session", async () => {
     await signedInAgent();
     await request(app).post("/api/auth/logout").set("Cookie", "sid=not-a-real-token").expect(204);
-    expect(db.prepare("SELECT COUNT(*) AS n FROM sessions").get().n).toBe(1);
+    const { rows } = await query("SELECT COUNT(*)::int AS n FROM sessions");
+    expect(rows[0].n).toBe(1);
   });
 });

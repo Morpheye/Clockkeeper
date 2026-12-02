@@ -1,17 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Person } from "../types/Person";
 import { blankPerson, type Entry, type PersonsStore } from "./usePersons";
 
 const API = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
 const json = { "Content-Type": "application/json" };
+const SYNC_INTERVAL_MS = 30_000;
 
 export function useAccountPersons(enabled: boolean): PersonsStore {
   const [entries, setEntries] = useState<Entry[]>([]);
   const entriesRef = useRef<Entry[]>([]);
   entriesRef.current = entries; // lets callbacks read the latest list
 
-  const timers = useRef(new Map<number, number>());
-  const pending = useRef(new Map<number, Person>());
+  const dirty = useRef(new Map<number, Person>()); // unsent edits: latest version per id
+  const deleted = useRef(new Set<number>());       // unsent deletions
+  const inFlight = useRef(false);
 
   // Load on login, clear on logout
   useEffect(() => {
@@ -20,7 +22,7 @@ export function useAccountPersons(enabled: boolean): PersonsStore {
       return;
     }
     let cancelled = false;
-    fetch(`${API}/api/persons`, { credentials: "include" }) // include the logged in session cookie
+    fetch(`${API}/api/persons`, { credentials: "include" })
       .then((r) => r.json())
       .then((data: Entry[]) => !cancelled && setEntries(data))
       .catch(console.error);
@@ -29,28 +31,64 @@ export function useAccountPersons(enabled: boolean): PersonsStore {
     };
   }, [enabled]);
 
-  const flush = (id: number) => {
-    const person = pending.current.get(id);
-    if (!person) return;
-    pending.current.delete(id);
-    clearTimeout(timers.current.get(id));
-    timers.current.delete(id);
-    fetch(`${API}/api/persons/${id}`, {
-      method: "PUT",
-      headers: json,
-      credentials: "include",
-      body: JSON.stringify(person),
-      keepalive: true,
-    }).catch(console.error);
-  };
+  // Send everything queued as ONE request
+  const flush = useCallback(async (unloading = false) => {
+    if (dirty.current.size === 0 && deleted.current.size === 0) return;
+    if (inFlight.current && !unloading) return; // a sync is already running
 
-  // Send unsent edits if the tab closes
+    const updates = [...dirty.current].map(([id, person]) => ({ id, person }));
+    const deletes = [...deleted.current];
+    dirty.current.clear();
+    deleted.current.clear();
+
+    inFlight.current = true;
+    let retry = false;
+    try {
+      const res = await fetch(`${API}/api/persons/sync`, {
+        method: "POST",
+        headers: json,
+        credentials: "include",
+        body: JSON.stringify({ updates, deletes }),
+        keepalive: unloading, // lets the request finish while the page is closing
+      });
+      if (!res.ok) {
+        console.error("Sync failed:", res.status);
+        retry = res.status >= 500 || res.status === 429; // retrying a 4xx would never succeed
+      }
+    } catch (err) {
+      console.error(err);
+      retry = true; // network problem: try again next time
+    } finally {
+      inFlight.current = false;
+    }
+
+    if (retry) {
+      // Put the batch back, without overwriting anything edited since
+      for (const { id, person } of updates) {
+        if (!dirty.current.has(id) && !deleted.current.has(id)) dirty.current.set(id, person);
+      }
+      for (const id of deletes) deleted.current.add(id);
+    }
+  }, []);
+
+  // Sync every 30s, and whenever the user leaves or hides the page
   useEffect(() => {
     if (!enabled) return;
-    const flushAll = () => [...pending.current.keys()].forEach(flush);
-    window.addEventListener("pagehide", flushAll);
-    return () => window.removeEventListener("pagehide", flushAll);
-  }, [enabled]);
+    const timer = setInterval(() => flush(), SYNC_INTERVAL_MS);
+    const onHidden = () => {
+      if (document.visibilityState === "hidden") flush(true);
+    };
+    const onPageHide = () => flush(true);
+
+    document.addEventListener("visibilitychange", onHidden);
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onHidden);
+      window.removeEventListener("pagehide", onPageHide);
+      flush();
+    };
+  }, [enabled, flush]);
 
   const add = async () => {
     if (!enabled) return;
@@ -68,25 +106,18 @@ export function useAccountPersons(enabled: boolean): PersonsStore {
     if (!enabled) return;
     const id = entriesRef.current[index]?.id;
     setEntries((prev) => prev.map((e, i) => (i === index ? { ...e, person } : e)));
-    if (id === undefined) return;
-    pending.current.set(id, person);
-    clearTimeout(timers.current.get(id));
-    timers.current.set(id, window.setTimeout(() => flush(id), 500));
+    if (id !== undefined) dirty.current.set(id, person); // just queue it
   };
 
   const remove = (index: number) => {
     if (!enabled) return;
     const id = entriesRef.current[index]?.id;
     setEntries((prev) => prev.filter((_, i) => i !== index));
-    if (id === undefined) return;
-    pending.current.delete(id);
-    clearTimeout(timers.current.get(id));
-    timers.current.delete(id);
-    fetch(`${API}/api/persons/${id}`, {
-      method: "DELETE",
-      credentials: "include",
-    }).catch(console.error);
-  };
+    if (id !== undefined) {
+      dirty.current.delete(id); // no point sending an edit for something being deleted
+      deleted.current.add(id);
+    }
+  }
 
-  return { entries, add, update, remove };
+  return { entries, add, update, remove, flush };
 }

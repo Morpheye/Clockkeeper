@@ -1,6 +1,6 @@
 import express from "express";
 import cors from "cors";
-import db from "./db.js";
+import { query, transaction } from "./db.js";
 import cookieParser from "cookie-parser";
 import { authRouter, loadUser, requireAuth } from "./auth.js";
 
@@ -10,13 +10,6 @@ app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
 app.use(loadUser);
 app.use("/api/auth", authRouter);
-
-// Prepare statements once, reuse them on every request
-const listAll   = db.prepare("SELECT * FROM persons WHERE user_id = ? ORDER BY id");
-const getOne    = db.prepare("SELECT * FROM persons WHERE id = ? AND user_id = ?");
-const insert    = db.prepare("INSERT INTO persons (user_id, display_name, image, time_zone, birthday) VALUES (?, ?, ?, ?, ?)");
-const updateOne = db.prepare("UPDATE persons SET display_name = ?, image = ?, time_zone = ?, birthday = ? WHERE id = ? AND user_id = ?");
-const deleteOne = db.prepare("DELETE FROM persons WHERE id = ? AND user_id = ?");
 
 // DB row -> API shape. null becomes undefined, so JSON omits the key
 const toApi = (r) => ({
@@ -45,51 +38,70 @@ function parsePerson(body) {
   };
 }
 
+const validId = (n) => Number.isInteger(n) && n > 0 && n <= 2147483647;
 const parseId = (req) => {
   const id = Number(req.params.id);
-  return Number.isInteger(id) ? id : null;
+  return validId(id) ? id : null;
 };
 
 /**
  * GET /api/persons
  * Gets all person objects for the user.
  */
-app.get("/api/persons", requireAuth, (req, res) => {
-  res.json(listAll.all(req.user.id).map(toApi));
+app.get("/api/persons", requireAuth, async (req, res) => {
+  const { rows } = await query(
+    "SELECT * FROM persons WHERE user_id = $1 ORDER BY id",
+    [req.user.id]
+  );
+  res.json(rows.map(toApi));
 });
 
 /**
  * POST /api/persons
  * Creates a new person
  */
-app.post("/api/persons", requireAuth, (req, res) => {
+app.post("/api/persons", requireAuth, async (req, res) => {
   const p = parsePerson(req.body);
   if (!p) return res.status(400).json({ error: "Invalid person" });
-  const info = insert.run(req.user.id, p.displayName, p.image, p.timeZone, p.birthday);
-  res.status(201).json(toApi(getOne.get(info.lastInsertRowid, req.user.id)));
+  const { rows } = await query(
+    `INSERT INTO persons (user_id, display_name, image, time_zone, birthday)
+     VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+    [req.user.id, p.displayName, p.image, p.timeZone, p.birthday]
+  );
+  res.status(201).json(toApi(rows[0]));   // RETURNING replaces the second SELECT
 });
 
 /**
- * PUT /api/persons/:id
- * Updates an existing person
+ * POST /api/persons/sync
+ * Applies a batch of edits and deletions in one transaction
+ * body: { updates: [{ id, person }], deletes: [id] }
  */
-app.put("/api/persons/:id", requireAuth, (req, res) => {
-  const id = parseId(req);
-  const p = parsePerson(req.body);
-  if (id === null || !p) return res.status(400).json({ error: "Invalid request" });
-  const info = updateOne.run(p.displayName, p.image, p.timeZone, p.birthday, id, req.user.id);
-  res.sendStatus(info.changes ? 204 : 404); // 404 for "not yours" too, so ids aren't confirmed to exist
-});
+app.post("/api/persons/sync", requireAuth, async (req, res) => {
+  const { updates = [], deletes = [] } = req.body ?? {};
+  if (!Array.isArray(updates) || !Array.isArray(deletes) || updates.length + deletes.length > 200)
+    return res.status(400).json({ error: "Invalid request" });
 
-/**
- * DELETE /api/persons/:id
- * Deletes an existing person
- */
-app.delete("/api/persons/:id", requireAuth, (req, res) => {
-  const id = parseId(req);
-  if (id === null) return res.status(400).json({ error: "Invalid id" });
-  const info = deleteOne.run(id, req.user.id);
-  res.sendStatus(info.changes ? 204 : 404);
+  const parsed = [];
+  for (const u of updates) {
+    const person = parsePerson(u?.person);
+    if (!validId(u?.id) || !person) return res.status(400).json({ error: "Invalid update" });
+    parsed.push({ id: u.id, person });
+  }
+  if (!deletes.every(validId)) return res.status(400).json({ error: "Invalid delete" });
+
+  await transaction(async (q) => {
+    for (const { id, person: p } of parsed) {
+      await q(
+        `UPDATE persons SET display_name = $1, image = $2, time_zone = $3, birthday = $4
+         WHERE id = $5 AND user_id = $6`,
+        [p.displayName, p.image, p.timeZone, p.birthday, id, req.user.id]
+      );
+    }
+    if (deletes.length) {
+      await q("DELETE FROM persons WHERE id = ANY($1::int[]) AND user_id = $2", [deletes, req.user.id]);
+    }
+  });
+  res.sendStatus(204);
 });
 
 // Catch-all for unexpected errors (e.g. malformed JSON bodies)
