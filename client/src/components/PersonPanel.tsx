@@ -6,6 +6,7 @@ import { fileToAvatarDataUrl } from "../utils/fileToAvatarDataUrl";
 import defaultProfile from "../../assets/defaultAvatar.png";
 import dropdown from "../../assets/dropdown.png";
 import { colorForHour, localHour } from "../utils/timeColorConverter";
+import { useNow } from "../hooks/useNow";
 
 export type PersonPanelProps = {
     person: Person;
@@ -43,16 +44,6 @@ const TIME_ZONE_OPTIONS = Intl.supportedValuesOf("timeZone")
         };
     })
     .sort((a, b) => a.minutes - b.minutes || a.label.localeCompare(b.label));
-
-// Re-renders the component every `ms` so the clock stays current
-function useNow(ms = 1000 * 15) {
-    const [now, setNow] = useState(() => new Date());
-    useEffect(() => {
-        const id = setInterval(() => setNow(new Date()), ms);
-        return () => clearInterval(id);
-    }, [ms]);
-    return now;
-}
 
 function formatTime(now: Date, timeZone?: string) {
     try {

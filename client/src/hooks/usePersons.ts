@@ -7,6 +7,7 @@ export type Entry = { id?: number; person: Person };
 
 export type PersonsStore = {
   entries: Entry[];
+  status: "loading" | "ready" | "error";
   add: () => void;
   update: (index: number, person: Person) => void;
   remove: (index: number) => void;

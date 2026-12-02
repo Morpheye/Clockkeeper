@@ -11,5 +11,6 @@ export function useGuestPersons(): PersonsStore {
       setEntries((prev) => prev.map((e, j) => (j === i ? { ...e, person } : e))),
     remove: (i) => setEntries((prev) => prev.filter((_, j) => j !== i)),
     flush: async () => {},
+    status: "ready"
   };
 }

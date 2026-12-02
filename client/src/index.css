@@ -67,6 +67,12 @@ body {
   margin-bottom: 1rem;
 }
 
+@media (max-width: 875px) {
+  .parInfo {
+    width: 80%;
+  }
+}
+
 /*
 * Login/signup/account forms
 */
@@ -140,8 +146,46 @@ body {
   background-color: var(--buttonOff);
 }
 
-@media (max-width: 875px) {
-  .parInfo {
+
+.filterArea {
+  margin-top: 20px;
+  width: 750px;
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+}
+
+.filterArea .searchbar {
+  flex: 0.7;
+  height: 36px;
+  font-size: 20px;
+  border-radius: 6px;
+  color: var(--text);
+  background-color: var(--bg);
+  border-width: 2px;
+  border-style: solid;
+  border-color: var(--border);
+  padding-left: 5px;
+}
+
+.filterArea .filterOptions {
+  flex: 0.275;
+  background-color: var(--bg);
+  color: var(--text);
+  border: 2px solid var(--border);
+  border-radius: 6px;
+  height: 36px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  cursor: pointer;
+  font-size: 20px;
+
+  /* Crucial for dark mode native UI (calendar popup & icon) */
+  color-scheme: dark;
+}
+
+@media (max-width: 900px) {
+  .filterArea {
     width: 80%;
   }
 }

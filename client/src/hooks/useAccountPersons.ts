@@ -7,6 +7,7 @@ const json = { "Content-Type": "application/json" };
 const SYNC_INTERVAL_MS = 30_000;
 
 export function useAccountPersons(enabled: boolean): PersonsStore {
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [entries, setEntries] = useState<Entry[]>([]);
   const entriesRef = useRef<Entry[]>([]);
   entriesRef.current = entries; // lets callbacks read the latest list
@@ -19,13 +20,25 @@ export function useAccountPersons(enabled: boolean): PersonsStore {
   useEffect(() => {
     if (!enabled) {
       setEntries([]);
+      setStatus("loading"); // so the next login starts in the loading state
       return;
     }
     let cancelled = false;
+    setStatus("loading");
     fetch(`${API}/api/persons`, { credentials: "include" })
-      .then((r) => r.json())
-      .then((data: Entry[]) => !cancelled && setEntries(data))
-      .catch(console.error);
+      .then((r) => {
+        if (!r.ok) throw new Error(`Load failed: ${r.status}`);
+        return r.json();
+      })
+      .then((data: Entry[]) => {
+        if (cancelled) return;
+        setEntries(data);
+        setStatus("ready");
+      })
+      .catch((err) => {
+        console.error(err);
+        if (!cancelled) setStatus("error");
+      });
     return () => {
       cancelled = true;
     };
@@ -119,5 +132,5 @@ export function useAccountPersons(enabled: boolean): PersonsStore {
     }
   }
 
-  return { entries, add, update, remove, flush };
+  return { entries, add, update, remove, flush, status };
 }
