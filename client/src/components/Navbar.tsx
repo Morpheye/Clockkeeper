@@ -20,7 +20,7 @@ function getLinks(user: boolean) {
 }
 
 export default function NavBar() {
-    const { user, logout } = useAuth();
+    const { user } = useAuth();
     const [open, setOpen] = useState(false);
     const contentRef = useRef<HTMLDivElement>(null);
 
