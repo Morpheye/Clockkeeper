@@ -42,6 +42,8 @@ body {
   align-items: center;
   justify-content: flex-start;
   gap: 10px;
+  width: min(750px, calc(100% - 2rem));
+  min-width: 0;
 }
 
 .tip {
@@ -150,14 +152,17 @@ body {
 
 .filterArea {
   margin-top: 20px;
-  width: 750px;
+  width: min(750px, calc(100% - 2rem));
+  min-width: 0;
   display: flex;
   flex-direction: row;
   justify-content: space-between;
+  gap: 10px;
 }
 
 .filterArea .searchbar {
   flex: 0.7;
+  min-width: 0;
   height: 36px;
   font-size: 20px;
   border-radius: 6px;
@@ -171,6 +176,7 @@ body {
 
 .filterArea .filterOptions {
   flex: 0.275;
+  min-width: 0;
   background-color: var(--bg);
   color: var(--text);
   border: 2px solid var(--border);
@@ -183,10 +189,4 @@ body {
 
   /* Crucial for dark mode native UI (calendar popup & icon) */
   color-scheme: dark;
-}
-
-@media (max-width: 900px) {
-  .filterArea {
-    width: 80%;
-  }
 }
